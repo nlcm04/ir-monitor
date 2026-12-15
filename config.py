@@ -93,22 +93,9 @@ SITES = [
         # documentUrl values are relative to the API host.
         "base_url": "https://api.phutai.com.vn",
     },
-    {
-        "key": "thienlong",
-        "company": "Thiên Long Group (TLG)",
-        "url": "https://thienlonggroup.com/quan-he-co-dong/tat-ca",
-        # Plain "div.inner" also matches the site's nav-menu wrapper (same class,
-        # unrelated content, present before the news list loads) — scoping to the
-        # news list container avoids both a false-early wait_for and phantom items.
-        "wait_for": "div.content__scroll div.inner",
-        "item": "div.content__scroll div.inner",
-        "title": "div.title a",
-        "link": "div.title a",
-        "date": None,
-        "date_formats": [],
-        "base_url": "https://thienlonggroup.com",
-        "scroll": True,
-    },
+    # Thiên Long Group entries are generated below (see _THIENLONG_SECTIONS):
+    # the site relaunched on a Next.js/Tailwind build in 2026 and the old
+    # /quan-he-co-dong/tat-ca aggregate page no longer lists any documents.
     {
         "key": "sasco",
         "company": "SASCO (SAS)",
@@ -255,6 +242,43 @@ SITES = [
         "base_url": "https://tasecoairs.vn",
     },
 ]
+
+# ---------------------------------------------------------------------------
+# Thiên Long Group (TLG) — per-category IR pages.
+#
+# The 2026 relaunch split the old single /quan-he-co-dong/tat-ca feed into one
+# page per category. Each page is server-side rendered: the filings are plain
+# <a> links pointing at the company's MinIO object store
+# (minio.thienlonggroup.com/...), so a lightweight `requests` scrape is enough —
+# no browser. The anchor text is the document title with a trailing
+# "(mở trong tab mới)" accessibility suffix, stripped via `strip_tab_suffix`.
+# The product-catalogue links that also live in the nav are dropped by the IR
+# relevance filter. One entry per category keeps full coverage of what the old
+# aggregate page showed.
+# ---------------------------------------------------------------------------
+_THIENLONG_SECTIONS = {
+    "thienlong_fin":    "bao-cao-tai-chinh",           # financial statements
+    "thienlong_annual": "bao-cao-thuong-nien",         # annual reports
+    "thienlong_gov":    "bao-cao-tinh-hinh-quan-tri",  # governance reports
+    "thienlong_nq":     "nghi-quyet-hdqt",             # board resolutions
+    "thienlong_agm":    "dai-hoi-dong-co-dong",        # AGM/EGM materials
+    "thienlong_other":  "tai-lieu-khac",               # other disclosures
+}
+for _tl_key, _tl_slug in _THIENLONG_SECTIONS.items():
+    SITES.append({
+        "key": _tl_key,
+        "company": "Thiên Long Group (TLG)",
+        "url": f"https://thienlonggroup.com/quan-he-co-dong/{_tl_slug}",
+        "mode": "requests",
+        "item": "a[href*='minio.thienlonggroup.com']",
+        "title": None,
+        "link": None,
+        "date": None,
+        "date_formats": [],
+        "base_url": "https://thienlonggroup.com",
+        "self_is_link": True,
+        "strip_tab_suffix": True,
+    })
 
 # Keywords that trigger a category tag on alerts. Matched case-insensitively
 # and accent-insensitively against the headline.

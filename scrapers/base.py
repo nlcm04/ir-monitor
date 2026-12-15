@@ -600,6 +600,14 @@ class PlaywrightScraper:
             if site.get("strip_number_prefix"):
                 title = re.sub(r"^\d+\.\s*", "", title).strip()
 
+            # Thiên Long: anchor text ends with an accessibility hint
+            # "(mở trong tab mới)" / "(opens in new tab)" → strip it from the title.
+            if site.get("strip_tab_suffix"):
+                title = re.sub(
+                    r"\s*\((?:mở trong tab mới|opens in (?:a )?new tab)\)\s*$",
+                    "", title, flags=re.I,
+                ).strip()
+
             # SASCO: second link for each article has the full URL as its text — skip it
             if site.get("filter_url_text_links") and title.startswith("http"):
                 continue
