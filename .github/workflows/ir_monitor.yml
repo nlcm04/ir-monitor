@@ -87,12 +87,20 @@ jobs:
 
       # ── 8. Commit the updated SQLite DB back to the repo ──────────────────
       #    This is how state persists between runs (no external DB needed).
-      #    Rebase-and-retry on push: a run takes several minutes end-to-end,
+      #    Reconcile-and-retry on push: a run takes several minutes end-to-end,
       #    so any other commit landing on main in that window (a manual push,
       #    an overlapping run) makes a plain `git push` fail non-fast-forward.
       #    Without the retry, that commit is silently dropped and the newly-
       #    seen article fingerprints never persist, risking duplicate alerts
       #    next cycle.
+      #
+      #    data/ir_monitor.db is a binary SQLite blob that git CANNOT 3-way
+      #    merge, so a `git rebase origin/main` on a divergent DB always hits an
+      #    unresolvable binary conflict and leaves the repo mid-rebase — every
+      #    subsequent retry is then dead on arrival and the step hard-fails.
+      #    Instead, on rejection we replay our commit on top of the latest main
+      #    (`reset --soft`) and keep OUR just-written DB: this run holds the most
+      #    recent state, and the next cycle re-checks out main and reconciles.
       - name: Commit updated database
         run: |
           git config user.name  "IR Monitor Bot"
@@ -108,9 +116,18 @@ jobs:
               echo "Push succeeded on attempt $attempt"
               exit 0
             fi
-            echo "Push rejected (attempt $attempt) — rebasing onto latest main and retrying"
+            echo "Push rejected (attempt $attempt) — replaying our DB onto latest main and retrying"
             git fetch origin main
-            git rebase origin/main
+            # Move onto the latest remote tip while keeping our tree staged, then
+            # re-commit our DB. No binary merge is attempted, so this never
+            # conflicts the way `git rebase` does on the SQLite file.
+            git reset --soft origin/main
+            git add data/ir_monitor.db
+            if git diff --cached --quiet; then
+              echo "DB already current on remote — nothing to push"
+              exit 0
+            fi
+            git commit -m "chore: update IR monitor DB [skip ci]"
             sleep $(( (RANDOM % 10) + 1 ))
           done
           echo "Push failed after 5 attempts"
